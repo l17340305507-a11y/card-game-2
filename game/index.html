@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Moonfall Archive — a deckbuilding card game</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; background: #0a0e1d; color: #f2e9d8;
+    font-family: Georgia, 'Times New Roman', serif; }
+  #stars { position: fixed; inset: 0; width: 100%; height: 100%; }
+  #app { position: fixed; inset: 0; display: flex; flex-direction: column; }
+  button { font-family: inherit; cursor: pointer; }
+  .gold { color: #ffd479; }
+  /* ---------- top bar ---------- */
+  #topbar { display: flex; align-items: center; gap: 14px; padding: 8px 16px; z-index: 5;
+    background: linear-gradient(180deg, rgba(10,12,28,.92), rgba(10,12,28,.55)); border-bottom: 1px solid #3a3f66; }
+  #topbar .title { font-size: 19px; letter-spacing: 3px; color: #ffe9a8; white-space: nowrap; }
+  .stat { font-size: 15px; white-space: nowrap; }
+  .stat b { color: #fff; }
+  .hpbar { width: 150px; height: 12px; background: #2a1020; border: 1px solid #6b3550; border-radius: 6px; overflow: hidden; display: inline-block; vertical-align: middle; }
+  .hpbar i { display: block; height: 100%; background: linear-gradient(90deg,#e5484d,#ff8a5c); transition: width .35s; }
+  #relics { display: flex; gap: 5px; margin-left: auto; }
+  .relic { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: 16px;
+    background: radial-gradient(circle at 35% 30%, #4a4f7e, #1c1f3d); border: 1px solid #c9a24d; color: #ffe9a8; }
+  .topbtn { background: #1c1f3d; color: #f2e9d8; border: 1px solid #565d8f; border-radius: 8px; padding: 5px 11px; font-size: 13px; }
+  .topbtn:hover { border-color: #ffd479; color: #ffe9a8; }
+  /* ---------- battlefield ---------- */
+  #stage { flex: 1; position: relative; min-height: 0; }
+  #moonband { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; align-items: center; z-index: 3; }
+  .moon { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-size: 19px;
+    background: #161a33; border: 1px solid #3a3f66; color: #8b93b8; transition: all .3s; }
+  .moon.on { border-color: #ffd479; color: #ffe9a8; box-shadow: 0 0 16px #ffd47988; transform: scale(1.18); }
+  #moonlabel { font-size: 13px; color: #ffe9a8; letter-spacing: 1px; text-shadow: 0 1px 4px #000; white-space: nowrap; }
+  #hero { position: absolute; left: 6%; bottom: 12px; width: 190px; text-align: center; z-index: 2; }
+  #foes { position: absolute; right: 4%; bottom: 12px; display: flex; gap: 26px; align-items: flex-end; z-index: 2; }
+  .foe { width: 200px; text-align: center; cursor: pointer; position: relative; transition: transform .15s; }
+  .foe:hover { transform: translateY(-3px); }
+  .foe.target .portrait { outline: 2px solid #ffd479; box-shadow: 0 0 22px #ffd47966; }
+  .foe.dead { opacity: .25; filter: grayscale(1); pointer-events: none; }
+  .portrait { height: 196px; display: grid; place-items: end center; }
+  .portrait svg { height: 196px; filter: drop-shadow(0 10px 14px rgba(0,0,0,.6)); }
+  #hero .portrait { height: 210px; } #hero .portrait svg { height: 210px; }
+  .nameplate { background: rgba(12,14,32,.88); border: 1px solid #565d8f; border-radius: 10px; padding: 5px 8px; margin-top: 2px; }
+  .nameplate .nm { font-size: 15px; letter-spacing: 1px; color: #fff; }
+  .nameplate .hpbar { width: 100%; margin-top: 3px; }
+  .intent { display: inline-block; margin-top: 4px; font-size: 14px; padding: 2px 10px; border-radius: 20px;
+    background: #3d1420; border: 1px solid #e5484d; color: #ffb3ab; }
+  .intent.calm { background: #14263d; border-color: #4fc3e8; color: #bdeaff; }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; margin-top: 4px; min-height: 20px; }
+  .chip { font-size: 12px; padding: 1px 8px; border-radius: 12px; background: #23264a; border: 1px solid #565d8f; }
+  .chip.bad { border-color: #e5484d; color: #ffb3ab; } .chip.good { border-color: #8fd45a; color: #cdf0ae; }
+  .blockbadge { position: absolute; top: 26px; left: 8px; z-index: 4; width: 44px; height: 44px; display: grid; place-items: center;
+    font-size: 17px; font-weight: bold; color: #dff4ff; background: radial-gradient(circle at 35% 30%, #5aa7cc, #17455e);
+    border: 2px solid #bdeaff; border-radius: 50% 50% 50% 6px; transform: rotate(-45deg); }
+  .blockbadge span { transform: rotate(45deg); }
+  #log { position: absolute; left: 16px; top: 54px; width: 300px; z-index: 3; font-size: 13px; line-height: 1.45;
+    color: #cdd3f2; text-shadow: 0 1px 3px #000; pointer-events: none; }
+  #log div { opacity: .55; } #log div:last-child { opacity: 1; color: #fff; }
+  #banner { position: absolute; top: 64px; left: 50%; transform: translateX(-50%); z-index: 6; font-size: 30px;
+    letter-spacing: 4px; color: #ffe9a8; text-shadow: 0 2px 14px #000; opacity: 0; transition: opacity .25s; pointer-events: none; white-space: nowrap; }
+  .floatnum { position: absolute; z-index: 7; font-size: 30px; font-weight: bold; pointer-events: none;
+    text-shadow: 0 2px 6px #000; animation: floatup 1s ease-out forwards; }
+  @keyframes floatup { from { transform: translateY(0); opacity: 1; } to { transform: translateY(-64px); opacity: 0; } }
+  .shake { animation: shake .3s; } @keyframes shake { 25%{transform:translateX(-6px)} 75%{transform:translateX(6px)} }
+  /* ---------- hand ---------- */
+  #handwrap { height: 232px; position: relative; z-index: 5;
+    background: linear-gradient(0deg, rgba(8,10,24,.96), rgba(8,10,24,.55) 70%, transparent); }
+  #energy { position: absolute; left: 26px; bottom: 96px; width: 74px; height: 74px; border-radius: 50%; z-index: 6;
+    display: grid; place-items: center; text-align: center; font-size: 24px; font-weight: bold; color: #fff;
+    background: radial-gradient(circle at 35% 30%, #7a5cff, #2c1a6e); border: 3px solid #c9a6ff; box-shadow: 0 0 20px #7a5cff66; }
+  #energy small { display: block; font-size: 10px; letter-spacing: 2px; color: #d9c8ff; }
+  #piles { position: absolute; left: 18px; bottom: 14px; display: flex; gap: 10px; z-index: 6; font-size: 12px; text-align: center; }
+  .pile { width: 52px; height: 68px; border-radius: 7px; border: 1px solid #565d8f; background: linear-gradient(160deg,#23264a,#12142c);
+    display: grid; place-items: center; font-size: 19px; color: #ffe9a8; }
+  #endturn { position: absolute; right: 30px; bottom: 84px; z-index: 6; padding: 14px 26px; font-size: 18px; letter-spacing: 2px;
+    color: #201503; background: linear-gradient(180deg,#ffe9a8,#e0a83c); border: 2px solid #fff0c0; border-radius: 12px;
+    box-shadow: 0 4px 18px rgba(0,0,0,.5); }
+  #endturn:hover { filter: brightness(1.1); } #endturn:disabled { filter: grayscale(.7); opacity: .6; cursor: default; }
+  #potions { position: absolute; right: 30px; bottom: 16px; display: flex; gap: 8px; z-index: 6; }
+  .potion { width: 46px; height: 46px; border-radius: 50%; font-size: 20px; color: #ffe9a8;
+    background: radial-gradient(circle at 35% 30%, #4a4f7e, #1c1f3d); border: 1px solid #c9a24d; }
+  .potion.empty { opacity: .3; }
+  #hand { position: absolute; inset: 0; display: flex; justify-content: center; align-items: flex-end; padding-bottom: 14px; }
+  .card { width: 150px; height: 212px; flex: 0 0 auto; margin: 0 -4px; border-radius: 12px; position: relative;
+    background: linear-gradient(170deg, #f6ecd4, #e2d0a8); color: #2b2118; border: 3px solid #8a7a52;
+    box-shadow: 0 8px 20px rgba(0,0,0,.55); cursor: pointer; transition: transform .14s, box-shadow .14s;
+    transform-origin: 50% 120%; display: flex; flex-direction: column; overflow: hidden; }
+  .card:hover, .card.focus { transform: translateY(-34px) scale(1.07) rotate(0deg) !important; z-index: 9;
+    box-shadow: 0 18px 34px rgba(0,0,0,.65); }
+  .card.unplayable { filter: grayscale(.55) brightness(.75); }
+  .card.favoured { border-color: #ffd479; box-shadow: 0 0 18px #ffd479aa, 0 8px 20px rgba(0,0,0,.55); }
+  .card .cost { position: absolute; top: 5px; left: 5px; width: 32px; height: 32px; border-radius: 50%; z-index: 2;
+    display: grid; place-items: center; font-size: 18px; font-weight: bold; color: #fff;
+    background: radial-gradient(circle at 35% 30%, #7a5cff, #2c1a6e); border: 2px solid #e6dbff; }
+  .card .cname { text-align: center; font-size: 14.5px; font-weight: bold; padding: 7px 20px 3px 34px; min-height: 34px; line-height: 1.1; }
+  .card .art { height: 74px; margin: 0 9px; border-radius: 8px; display: grid; place-items: center; font-size: 46px; color: #fff;
+    text-shadow: 0 3px 10px rgba(0,0,0,.6); border: 1px solid rgba(0,0,0,.35); position: relative; overflow: hidden; }
+  .card .art::after { content: ''; position: absolute; inset: 0;
+    background: radial-gradient(circle at 72% 22%, rgba(255,255,255,.5), transparent 42%); }
+  .card .ctype { text-align: center; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: #6b5a38; padding: 3px 0 1px; }
+  .card .ctext { flex: 1; text-align: center; font-size: 13px; line-height: 1.3; padding: 2px 10px; }
+  .card .suitline { text-align: center; font-size: 11.5px; padding-bottom: 6px; letter-spacing: 1px; }
+  .card .key { position: absolute; top: 5px; right: 7px; font-size: 11px; color: #6b5a38; border: 1px solid #b3a078;
+    border-radius: 4px; padding: 0 4px; background: rgba(255,255,255,.5); z-index: 2; }
+  #hand.compact .card { width: 116px; height: 176px; margin: 0 -13px; }
+  #hand.compact .card .art { height: 52px; font-size: 34px; }
+  #hand.compact .card .ctext { font-size: 11.5px; }
+  .rarity-rare { border-color: #e0a83c !important; } .rarity-uncommon { border-color: #7fa8c9 !important; }
+  /* ---------- overlays / screens ---------- */
+  .screen { position: absolute; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 16px; padding: 24px; text-align: center;
+    background: radial-gradient(ellipse at 50% 32%, rgba(42,48,102,.88), rgba(7,9,22,.94) 75%); overflow-y: auto; }
+  .screen h1 { font-size: 64px; letter-spacing: 10px; color: #ffe9a8; text-shadow: 0 4px 30px #7a5cff88; }
+  .screen h2 { font-size: 34px; letter-spacing: 4px; color: #ffe9a8; }
+  .screen .sub { font-size: 17px; color: #cdd3f2; max-width: 760px; line-height: 1.55; }
+  .bigbtn { padding: 14px 42px; font-size: 20px; letter-spacing: 3px; color: #201503; border-radius: 12px;
+    background: linear-gradient(180deg,#ffe9a8,#e0a83c); border: 2px solid #fff0c0; box-shadow: 0 6px 22px rgba(0,0,0,.5); }
+  .bigbtn:hover { filter: brightness(1.1); }
+  .ghostbtn { padding: 10px 26px; font-size: 15px; letter-spacing: 2px; color: #f2e9d8; border-radius: 10px;
+    background: #1c1f3d; border: 1px solid #565d8f; }
+  .ghostbtn:hover { border-color: #ffd479; color: #ffe9a8; }
+  .row { display: flex; gap: 18px; justify-content: center; flex-wrap: wrap; align-items: stretch; }
+  .choice { width: 230px; padding: 20px 16px; border-radius: 14px; background: linear-gradient(170deg,#23264a,#12142c);
+    border: 2px solid #565d8f; color: #f2e9d8; text-align: center; }
+  .choice:hover { border-color: #ffd479; transform: translateY(-4px); }
+  .choice .glyph { font-size: 52px; } .choice h3 { font-size: 20px; margin: 8px 0; color: #ffe9a8; }
+  .choice p { font-size: 14px; line-height: 1.5; color: #cdd3f2; }
+  .choice .price { margin-top: 10px; font-size: 16px; color: #ffd479; }
+  .choice:disabled { opacity: .45; cursor: default; transform: none; }
+  .draft .card { margin: 0 4px; } .draft .card:hover { transform: translateY(-12px) scale(1.06) !important; }
+  /* map */
+  #mapwrap { display: flex; flex-direction: column-reverse; gap: 15px; align-items: center; }
+  .maprow { display: flex; gap: 54px; align-items: center; }
+  .maprow .floorno { width: 62px; text-align: right; font-size: 12px; color: #8b93b8; letter-spacing: 1px; }
+  .node { width: 47px; height: 47px; border-radius: 50%; font-size: 20px; display: grid; place-items: center;
+    background: radial-gradient(circle at 35% 30%, #343a6e, #161a33); border: 2px solid #565d8f; color: #cdd3f2; position: relative; }
+  .node small { position: absolute; bottom: -17px; left: 50%; transform: translateX(-50%); font-size: 11px; white-space: nowrap; color: #aab2d8; }
+  .node.avail { border-color: #ffd479; color: #ffe9a8; box-shadow: 0 0 18px #ffd47977; cursor: pointer; animation: pulse 1.4s infinite; }
+  .node.avail:hover { transform: scale(1.12); }
+  .node.done { opacity: .4; border-color: #8fd45a; color: #cdf0ae; }
+  .node.boss { width: 58px; height: 58px; font-size: 28px; border-color: #e5484d; }
+  @keyframes pulse { 50% { box-shadow: 0 0 30px #ffd479bb; } }
+  .statsgrid { display: grid; grid-template-columns: repeat(4, 150px); gap: 12px; }
+  .statbox { background: rgba(28,31,61,.85); border: 1px solid #565d8f; border-radius: 12px; padding: 14px 8px; }
+  .statbox b { display: block; font-size: 28px; color: #ffe9a8; } .statbox span { font-size: 12px; letter-spacing: 1px; color: #aab2d8; text-transform: uppercase; }
+  .grade { font-size: 92px; color: #ffd479; text-shadow: 0 0 34px #ffd47988; line-height: 1; }
+  #deckgrid { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; max-width: 1080px; }
+  #deckgrid .card { width: 128px; height: 182px; margin: 0; cursor: default; }
+  #deckgrid .card:hover { transform: translateY(-6px) !important; }
+  #deckgrid .card .art { height: 52px; font-size: 34px; } #deckgrid .card .ctext { font-size: 12px; }
+  .howto { text-align: left; max-width: 780px; font-size: 15.5px; line-height: 1.65; color: #e6e2d2; }
+  .howto b { color: #ffe9a8; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  @media (max-width: 900px) { .screen h1 { font-size: 40px; } #log { display: none; } .card { width: 122px; height: 178px; } }
+</style>
+</head>
+<body>
+<canvas id="stars" aria-hidden="true"></canvas>
+<div id="app" aria-label="Moonfall Archive, a deckbuilding card game"></div>
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
